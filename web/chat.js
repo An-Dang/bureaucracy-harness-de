@@ -36,7 +36,7 @@ byId("ask").addEventListener("submit", async (event) => {
       method: "POST",
       headers: {"Content-Type": "application/json",
         "X-Chat-Token": document.querySelector('meta[name="chat-token"]').content},
-      body: JSON.stringify({kind: kind.value, topic: topic.value}),
+      body: JSON.stringify({kind: kind.value, topic: topic.value, trace: byId("trace").checked}),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
@@ -59,7 +59,8 @@ byId("ask").addEventListener("submit", async (event) => {
     details.append(list);
     article.append(details);
     review.disabled = false;
-    byId("status").textContent = "Recherche abgeschlossen. Die Quellen bitte selbst prüfen.";
+    byId("status").textContent = "Recherche abgeschlossen. Die Quellen bitte selbst prüfen."
+      + (result.trace_id ? ` LangSmith Trace-ID: ${result.trace_id}` : "");
   } catch (error) {
     byId("status").textContent = error.message || "Recherche fehlgeschlagen.";
   } finally {
@@ -74,6 +75,9 @@ review.addEventListener("change", () => {
   handoff.hidden = true;
 });
 next.addEventListener("click", () => {
-  byId("command").textContent = `uv run harness.py ${byId("kind").value}`;
+  const trace = byId("trace").checked;
+  byId("command").textContent = trace
+    ? `uv run --env-file .env harness.py ${byId("kind").value} --trace`
+    : `uv run harness.py ${byId("kind").value}`;
   handoff.hidden = false;
 });

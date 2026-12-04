@@ -1,5 +1,11 @@
 # Probelauf mit LangSmith
 
+`WBA-BA-Original.pdf` ist, sofern lokal heruntergeladen, die leere
+[amtliche WBA-Testvorlage](https://www.arbeitsagentur.de/datei/weiterbewilligung-sgb2_ba042699.pdf).
+Sie ist absichtlich nicht in Git und dient zum manuellen Prüfen der PDF-Felder.
+Der Testlauf bezieht die amtliche Fassung weiterhin live. Das Original nicht
+bearbeiten; die CLI erzeugt eine datierte Arbeitskopie.
+
 Im Projektstamm den **LangSmith-Key** in der ignorierten `.env` bei
 `LANGSMITH_API_KEY=` eintragen. Im selben Verzeichnis starten:
 
@@ -12,10 +18,11 @@ uv run --env-file .env harness.py wba --testlauf --trace
    `Beispielbeleg.pdf`. Für einen kurzen technischen Test alle optionalen Anlagen
    ablehnen. Jeder Lauf erhält einen neuen Fallordner hier unter `Anträge/`.
 3. **Nur Tracing ausprobieren:** Bei „Jetzt prüfen?“ `nein` eingeben. Der
-   `edit`-Knoten erscheint in LangSmith, der Antrag bleibt ohne Freigabe.
+   `human_pdf_bearbeitung` erscheint in LangSmith, der Antrag bleibt ohne Freigabe.
    **Ganzer Ablauf:** Die angezeigte Arbeitskopie im PDF-Reader mit Testdaten
-   bearbeiten, speichern, prüfen und freigeben. Dann erscheinen auch `review`
-   und `draft`.
+   bearbeiten, speichern, die erforderlichen Unterschriften prüfen und
+   freigeben. Dann erscheinen auch Format-, Unterschrifts- und Reminder-Agent
+   sowie Schlussfreigabe und optionaler E-Mail-Entwurf.
 4. [LangSmith EU](https://eu.smith.langchain.com) im Workspace des Keys öffnen:
    Beim Agenten **bureaucracy-assistant** die Umgebung **Production** und die
    Traces öffnen. Nach `testlauf` oder dem ausgegebenen Lauf-Tag filtern. Jeder

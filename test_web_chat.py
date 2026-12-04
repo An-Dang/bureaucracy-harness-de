@@ -49,7 +49,7 @@ class BrowserChat(unittest.TestCase):
                     result = request("POST", "/research", '{"kind":"ha","topic":"forms"}', headers)
                     self.assertEqual(result[0], 200)
                     self.assertEqual(json.loads(result[1])["answer"], "Amtliche Antwort")
-                    lookup.assert_called_once_with("ha", "forms")
+                    lookup.assert_called_once_with("ha", "forms", False)
                     client.close()
             finally:
                 server.shutdown()

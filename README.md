@@ -7,22 +7,56 @@
 uv run --env-file .env web_chat.py
 ```
 
-Dann [127.0.0.1:8765](http://127.0.0.1:8765) öffnen. Der geführte Chat
-akzeptiert bewusst nur öffentliche Fragen zur Auswahl, keinen Freitext oder
-Dateiupload. Ein LangGraph-Tool liest live den BA-Formularkatalog und die
+Dann [127.0.0.1:8765](http://127.0.0.1:8765) öffnen. Die öffentliche Recherche
+akzeptiert nur Fragen zur Auswahl, keinen Freitext oder Dateiupload. Ein
+LangGraph-Tool liest live den BA-Formularkatalog und die
 amtlichen Angebotsseiten von BA und Hamburg. Pro Frage sind höchstens drei
 Toolaufrufe möglich. Optional wählt `OPENROUTER_MODEL` ein anderes
 Tool-fähiges Modell; die Standard-ID ist `openai/gpt-5.4-mini`.
 
-Die Quellen und der Wechsel zur privaten Bearbeitung müssen selbst bestätigt
-werden. Der Chat zeigt dann den Befehl für den lokalen Antragsdialog, der
-weiterhin vor persönlichen Angaben und vor der endgültigen Freigabe pausiert.
-LangSmith bleibt für den lokalen Antragsdialog separat per `--trace` verfügbar;
-der Browser-Chat überträgt keine Traces.
+Die CLI nutzt denselben OpenRouter-Zugang und das Modell aus `.env` mit:
+
+```bash
+uv run --env-file .env harness.py wba --testlauf --openrouter --trace
+```
+
+`--openrouter` und `--claude` sind Alternativen. Ohne Modelloption läuft die
+CLI ohne Modell. `--trace` nutzt die vorhandene LangSmith-Konfiguration
+unabhängig vom Modell und fragt vor dem Senden technischer Traces nach.
+
+**Formulare im Chat ausfüllen:** Verfahren auswählen und im AG-UI-Dialog die
+gewünschten Anlagen und die lokale Eingabe bestätigen. Amtliche PDF-Textfelder
+und Nachweisstatus werden lokal verarbeitet. Optional erklärt OpenRouter ein
+gewähltes Feld anhand seiner amtlichen Bezeichnung, ohne den eingetragenen
+Wert. Persönliche Angaben und PDFs gehen nicht an OpenRouter oder LangSmith.
+Der lokale Formularserver verwirft inaktive Dialoge nach 30 Minuten; es gibt
+keine automatische Wiederherstellung. Unbekannte Werte leer lassen.
+
+Vor der Freigabe jede PDF-Vorschau prüfen. Ändert sich die amtliche Fassung,
+stoppt der Export. Jeder Abschluss bietet eine lokale Zusammenfassung und
+To-do-Liste für Nachweise wie Kontoauszüge und Gehaltsnachweise. Nicht
+unterstützte Felder, Unterschriften und Einreichung bleiben manuell; die
+exportierten Arbeitsentwürfe sind keine freigegebenen Behördenanträge.
+Nachweise werden nur als Status erfasst, nie hochgeladen oder versendet.
+
+LangSmith ist im Browser über das Kontrollkästchen aktivierbar. Pro Dialogschritt
+erscheint eine Trace-ID mit technischen Knoten-/Toolnamen und Zeiten; für die
+Terminal-CLI gilt weiterhin `--trace`.
 
 `uv run harness.py ha` startet den Hauptantrag, `uv run harness.py wba` die
 Weiterbewilligung. Benötigt Python ab 3.11, uv, Internet für die öffentlichen
 Quellen und einen lokalen PDF-Reader, der Formularfelder speichern kann.
+
+Der LangGraph-Mainbot ruft getrennte Agenten und LangChain-Tools auf. Die
+Draft-Recherche benötigt zwei aufeinanderfolgende identische BA-Stände und
+bricht nach insgesamt drei Suchrunden ab. Der PDF-Agent liest Felder lokal;
+der Ausfüllagent kann bestätigte Basis-Textfelder lokal eintragen. Übrige
+Angaben und Unterschriften im PDF-Reader bearbeiten. Separate Agenten prüfen
+PDF-Lesbarkeit, Seitenzahl und Seitengröße, melden befüllte digitale Signaturfelder und
+erstellen `Fristerinnerung.txt` aus dem Erstellungsdatum und den freiwillig
+eingegebenen Bescheid-Daten. Sichtbare Unterschriften müssen von Hand geprüft
+werden; eine technische Signaturprüfung ersetzt diese Bestätigung nicht.
+Ohne bestätigte Einreichfrist wird keine erfunden.
 
 **Direkt in Claude Code (macOS):** `claude` im Projektordner starten und im
 Chat `/antrag wba --testlauf --trace` eingeben. Für den echten Hauptantrag
@@ -88,13 +122,14 @@ werden technische Knotennamen, Zeiten und zufällige Laufkennungen übertragen.
 Kein Schlüssel für den normalen Betrieb erforderlich.
 
 Der Root-Trace beginnt direkt nach Zustimmung. Unter **Production → Traces**
-nach der ausgegebenen Trace-ID suchen; `quellen`, ggf. `claude-hilfe` und die
-besuchten Graphknoten sind untergeordnete Schritte. Die LangSmith-Skills für
+nach der ausgegebenen Trace-ID suchen. Recherche-Agent, Tools, PDF-Agenten,
+Reminder und menschliche Prüfpunkte erscheinen als verschachtelte Schritte,
+ohne Eingabewerte, Inhalte oder Dateipfade. Die LangSmith-Skills für
 Claude Code liegen projektlokal unter `.claude/skills/` (letzter vollständiger
 Stand des [Upstreams](https://github.com/langchain-ai/langsmith-skills/tree/cfb02724463d2280a19b11e6e81328998ce5de6b)).
 
 **Claude als Modell:** Die optionale Ausfüllhilfe benötigt eine aktuelle
-[Claude-Code-CLI](https://code.claude.com/docs/de/authentication) mit `--safe-mode`.
+[Claude-Code-CLI](https://code.claude.com/docs/de/autication) mit `--safe-mode`.
 Es gibt zwei getrennte Zugänge:
 
 | Zugang | Einmalig | Start (auch mit `ha` möglich) |

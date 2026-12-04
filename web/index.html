@@ -7,6 +7,7 @@
   <title>Antragslotse · Hamburg</title>
   <link rel="stylesheet" href="/chat.css">
   <script defer src="/chat.js"></script>
+  <script defer src="/forms.js"></script>
 </head>
 <body>
   <main>
@@ -17,8 +18,8 @@
     </header>
     <section aria-labelledby="chat-title">
       <h2 id="chat-title">Chat mit dem Assistenten</h2>
-      <p id="privacy">Wähle eine öffentliche Frage. Sie und die amtlichen Quellen gehen an OpenRouter.
-        Persönliche Angaben, Dateien und Freigaben bleiben außerhalb des Chats.</p>
+      <p id="privacy">Wähle eine öffentliche Frage. Nur sie und amtliche Quellen gehen an OpenRouter.
+        Der getrennte Formulardialog verarbeitet persönliche Angaben ausschließlich lokal.</p>
       <div id="chat" role="log" aria-label="Chatverlauf"></div>
       <p id="status" role="status"></p>
       <form id="ask" aria-describedby="privacy">
@@ -35,8 +36,26 @@
             <option value="services">Welche amtlichen digitalen Angebote gibt es für dieses Verfahren?</option>
           </select>
         </label>
+        <label><input id="trace" type="checkbox"> Technische Schritte dieser Recherche an LangSmith senden</label>
         <button id="submit" type="submit">Mit OpenRouter recherchieren</button>
       </form>
+    </section>
+    <section aria-labelledby="form-title">
+      <h2 id="form-title">Formulare im Chat ausfüllen</h2>
+      <p>Geführter lokaler Dialog per AG-UI. Er befüllt Textfelder und erstellt eine Nachweisliste.
+        Auswahlfelder, handschriftliche Unterschriften und Einreichung bleiben bei dir.</p>
+      <p>Optional erklärt OpenRouter ein einzelnes Feld. Nur dessen amtliche Bezeichnung wird gesendet.</p>
+      <button id="form-start" type="button">Formulardialog zum gewählten Verfahren starten</button>
+      <div id="form-chat" role="log" aria-label="Formulardialog"></div>
+      <p id="form-status" role="status"></p>
+      <div id="form-options" hidden></div>
+      <form id="form-values" autocomplete="off" hidden>
+        <div id="form-fields"></div>
+        <div id="form-documents"></div>
+        <button type="submit">PDF-Vorschau und To-do-Liste erstellen</button>
+      </form>
+      <div id="form-review" hidden></div>
+      <button id="form-cancel" type="button" hidden>Dialog abbrechen und lokale Eingaben verwerfen</button>
     </section>
     <section aria-labelledby="review-title">
       <h2 id="review-title">Deine Prüfpunkte</h2>
