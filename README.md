@@ -7,12 +7,71 @@
 uv run --env-file .env web_chat.py
 ```
 
-Dann [127.0.0.1:8765](http://127.0.0.1:8765) öffnen. Die öffentliche Recherche
+Dann [127.0.0.1:8765](http://127.0.0.1:8765) öffnen. Die bisherige BA-/Hamburg-Recherche
 akzeptiert nur Fragen zur Auswahl, keinen Freitext oder Dateiupload. Ein
 LangGraph-Tool liest live den BA-Formularkatalog und die
 amtlichen Angebotsseiten von BA und Hamburg. Pro Frage sind höchstens drei
 Toolaufrufe möglich. Optional wählt `OPENROUTER_MODEL` ein anderes
 Tool-fähiges Modell; die Standard-ID ist `openai/gpt-5.4-mini`.
+
+**Allgemeine Formularrecherche mit FIM:** Im Abschnitt „Behördenformulare
+recherchieren“ einen öffentlichen Suchbegriff wie `Wohngeld` eingeben. Die
+[FIM-API](https://fimportal.de/docs) liefert Leistungen, Dokumentsteckbriefe und
+Datenschemata auch außerhalb von HA/WBA. Pro Kategorie erscheinen fünf Treffer
+mit weiterer Seitennavigation. Einen konkreten Treffer über „Mit OpenRouter
+erklären“ auswählen: Ein eigener LangGraph lädt den Datensatz und höchstens drei
+explizit verknüpfte Einträge und erstellt eine Erklärung mit nummerierten Quellen.
+Die abgerufenen Details und Quellen bleiben auch bei fehlgeschlagener Erklärung
+sichtbar. Feldgruppen, Häufigkeiten und Regelverweise werden als Auszug erhalten;
+Regelbedingungen werden nicht ausgewertet. Versionsstand und Freigabestatus sind
+getrennte Angaben. FIM-Metadaten oder PDF-Exporte von Leistungsbeschreibungen sind
+nicht automatisch ausfüllbare Behördenanträge. Die BA-PDF-Vorbereitung bleibt
+unverändert; FIM liefert hier keine lokale Zuständigkeit oder Einreichungsroute.
+
+Die FIM-Suche benötigt **keinen API-Key**. Nur für die Erklärung wird der oben
+genannte OpenRouter-Zugang benötigt. Ohne `.env` lässt sich die Suche so starten:
+
+```bash
+uv sync --python 3.13
+uv run web_chat.py
+```
+
+Suchbegriffe gehen an FIM; bitte keine persönlichen Angaben eingeben. Beim
+Erklären gehen ausschließlich die ausgewählten öffentlichen Datensätze an
+OpenRouter, keine Eingaben aus dem getrennten Formulardialog. Das eigene
+FIM-Tracing-Kontrollkästchen aktiviert optional die vorhandene LangSmith-
+Konfiguration; Traces enthalten nur technische Namen und Zeiten, keine
+Suchbegriffe oder Quelleninhalte. Bei fehlgeschlagener Erklärung oder
+Seitennavigation bleiben vorhandene Ergebnisse sichtbar; einzelne ausgefallene
+Suchkategorien werden angezeigt. HTTP-Anfragen
+haben ein Zeitlimit und höchstens eine Wiederholung bei temporären Fehlern.
+
+Die wiederverwendbaren LangChain-Tools stehen in `fim_client.py`:
+
+```python
+from fim_client import fim_search, fim_get_record
+
+result = fim_search.invoke({"query": "Wohngeld", "category": "documents", "offset": 0})
+items = result["pages"]["documents"]["items"]
+if items:
+    record = fim_get_record.invoke({"record_ref": items[0]["record_ref"]})
+    print(record["title"], record["source_url"])
+```
+
+`fim_research.search(...)` und `fim_research.explain(record_ref, trace=False)`
+unterdrücken automatische Inhaltstraces und kapseln die Browser-Abläufe. Die
+lokalen Endpunkte `POST /fim/search` (`query`, optional `category`, `offset`) und
+`POST /fim/explain` (`record_ref`, optional `trace`) benötigen denselben lokalen
+Origin und `X-Chat-Token` wie die bestehende UI. Datensatzreferenzen enthalten
+Kategorie und Kennung, bei Dokumenten/Schemata zusätzlich die konkrete Version;
+beliebige URLs werden nicht akzeptiert. Die Suche liefert `pages` und `warnings`,
+die Erklärung `answer`, `sources`, `records`, `warnings`, `error` und `trace_id`.
+Ein Modellfehler lässt die geladenen Quellen im Ergebnis erhalten.
+
+Offline-Regression einschließlich FIM: `uv run python -m unittest -q`.
+Für die Live-Demo `Wohngeld` suchen, einen Dokumentsteckbrief oder ein Datenschema
+auswählen, Erklärung und Quellen öffnen. Die FIM-Abdeckung und Fassungen können
+sich ändern; fehlende Treffer bedeuten nicht, dass kein Antrag existiert.
 
 Die CLI nutzt denselben OpenRouter-Zugang und das Modell aus `.env` mit:
 

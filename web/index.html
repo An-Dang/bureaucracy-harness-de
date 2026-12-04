@@ -6,40 +6,95 @@
   <meta name="chat-token" content="__CSRF__">
   <title>Antragslotse · Hamburg</title>
   <link rel="stylesheet" href="/chat.css">
+  <script defer src="/chat.js"></script>
   <script defer src="/forms.js"></script>
+  <script defer src="/fim.js"></script>
 </head>
 <body>
   <main>
     <header>
-      <div>
-        <p id="subtitle" class="eyebrow">Hamburg · Dein lokaler Antragschat</p>
-        <h1 id="title">Antragslotse</h1>
-      </div>
-      <details class="settings">
-        <summary id="settings-label">Einstellungen</summary>
-        <label><span id="language-label">Antwortsprache</span>
-          <select id="language">
-            <option value="de">Deutsch</option><option value="en">English</option>
-            <option value="fr">Français</option><option value="es">Español</option>
-            <option value="tr">Türkçe</option><option value="ar">العربية</option>
-            <option value="uk">Українська</option>
+      <p class="eyebrow">HAMBURG / SGB II</p>
+      <h1>Antragslotse</h1>
+      <p>Amtliche Formulare finden und den Antrag lokal vorbereiten.</p>
+    </header>
+    <section id="fim-section" aria-labelledby="fim-title">
+      <h2 id="fim-title">Behördenformulare recherchieren</h2>
+      <p>Öffentliche Leistungen, Dokumentsteckbriefe und Datenschemata im FIM-Portal finden.
+        Das sind Referenzinformationen, nicht automatisch ausfüllbare Antragsformulare.</p>
+      <p id="fim-privacy">Suchbegriffe gehen an FIM. Beim Erklären gehen der ausgewählte öffentliche
+        Eintrag und bis zu drei verknüpfte Einträge an OpenRouter. Bitte keine persönlichen Angaben eingeben.</p>
+      <form id="fim-search" aria-describedby="fim-privacy">
+        <label>Öffentlicher Suchbegriff
+          <input id="fim-query" type="text" placeholder="z. B. Wohngeld" maxlength="200" required autocomplete="off">
+        </label>
+        <label>Einträge
+          <select id="fim-category">
+            <option value="all">Alle Kategorien</option>
+            <option value="services">Leistungen</option>
+            <option value="documents">Dokumentsteckbriefe</option>
+            <option value="schemas">Datenschemata</option>
           </select>
         </label>
-        <label class="toggle"><input id="trace" type="checkbox"> <span id="trace-label">Öffentliche Ein-/Ausgaben und Toolaufrufe an LangSmith senden</span></label>
-        <p id="trace-session" dir="ltr"></p>
-        <p id="language-note"></p>
-      </details>
-    </header>
-    <p id="privacy" class="privacy">Deine Antworten und PDFs bleiben hier. Es wird nichts abgeschickt.</p>
-    <section class="conversation" aria-label="Chat">
-      <div id="chat" role="log" aria-live="polite"></div>
-      <div id="choices" class="choices"></div>
-      <p id="status" role="status"></p>
-      <form id="composer" autocomplete="off">
-        <input id="reply" type="text" maxlength="160" placeholder="Deine Antwort…" aria-label="Deine Antwort" disabled>
-        <button id="send" type="submit" disabled>Senden</button>
+        <button type="submit">Im FIM-Portal suchen</button>
       </form>
-      <button id="stop" type="button" class="quiet" hidden>Chat beenden</button>
+      <label class="gate"><input id="fim-trace" type="checkbox"> Technische Schritte der Erklärung an LangSmith senden</label>
+      <p id="fim-status" role="status" aria-live="polite"></p>
+      <div id="fim-results"></div>
+      <div id="fim-explanation" aria-live="polite"></div>
+    </section>
+    <section aria-labelledby="chat-title">
+      <h2 id="chat-title">Chat mit dem Assistenten</h2>
+      <p id="privacy">Wähle eine öffentliche Frage. Nur sie und amtliche Quellen gehen an OpenRouter.
+        Der getrennte Formulardialog verarbeitet persönliche Angaben ausschließlich lokal.</p>
+      <div id="chat" role="log" aria-label="Chatverlauf"></div>
+      <p id="status" role="status"></p>
+      <form id="ask" aria-describedby="privacy">
+        <label>Verfahren
+          <select id="kind">
+            <option value="ha">Hauptantrag</option>
+            <option value="wba">Weiterbewilligungsantrag</option>
+          </select>
+        </label>
+        <label>Öffentliche Frage
+          <select id="topic">
+            <option value="forms">Welche Formulare und Anlagen sind aktuell im BA-Katalog gelistet?</option>
+            <option value="documents">Welche öffentlichen Hinweise gibt es zu Nachweisen und Anlagen?</option>
+            <option value="services">Welche amtlichen digitalen Angebote gibt es für dieses Verfahren?</option>
+          </select>
+        </label>
+        <label><input id="trace" type="checkbox"> Technische Schritte dieser Recherche an LangSmith senden</label>
+        <button id="submit" type="submit">Mit OpenRouter recherchieren</button>
+      </form>
+    </section>
+    <section aria-labelledby="form-title">
+      <h2 id="form-title">Formulare im Chat ausfüllen</h2>
+      <p>Geführter lokaler Dialog per AG-UI. Er befüllt Textfelder und erstellt eine Nachweisliste.
+        Auswahlfelder, handschriftliche Unterschriften und Einreichung bleiben bei dir.</p>
+      <p>Optional erklärt OpenRouter ein einzelnes Feld. Nur dessen amtliche Bezeichnung wird gesendet.</p>
+      <button id="form-start" type="button">Formulardialog zum gewählten Verfahren starten</button>
+      <div id="form-chat" role="log" aria-label="Formulardialog"></div>
+      <p id="form-status" role="status"></p>
+      <div id="form-options" hidden></div>
+      <form id="form-values" autocomplete="off" hidden>
+        <div id="form-fields"></div>
+        <div id="form-documents"></div>
+        <button type="submit">PDF-Vorschau und To-do-Liste erstellen</button>
+      </form>
+      <div id="form-review" hidden></div>
+      <button id="form-cancel" type="button" hidden>Dialog abbrechen und lokale Eingaben verwerfen</button>
+    </section>
+    <section aria-labelledby="review-title">
+      <h2 id="review-title">Deine Prüfpunkte</h2>
+      <p>Prüfe zuerst die amtlichen Treffer. Danach kannst du den privaten Antragsdialog im
+        Terminal öffnen. Am Ende prüfst du dort die gespeicherten PDFs und gibst sie selbst frei.</p>
+      <label class="gate"><input id="review" type="checkbox" disabled> Ich habe die Quellen für dieses Verfahren geprüft.</label>
+      <button id="continue" type="button" disabled>Lokal mit persönlichen Angaben fortfahren</button>
+      <div id="handoff" hidden>
+        <p>Im Projektordner im Terminal ausführen:</p>
+        <pre><code id="command"></code></pre>
+        <p>Das Harness hält vor den persönlichen Angaben und nach der Bearbeitung zur Prüfung an.
+          Es wird nichts automatisch eingereicht.</p>
+      </div>
     </section>
   </main>
 </body>
