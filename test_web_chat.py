@@ -4,6 +4,7 @@ import unittest
 from http.client import HTTPConnection
 from unittest.mock import patch
 
+import harness
 import web_chat
 
 
@@ -14,12 +15,28 @@ class BrowserChat(unittest.TestCase):
             "name": "amtliche_quellen", "arguments": "{}",
         }}]}
         with patch.object(web_chat, "completion", side_effect=[tool_call] * 3 + [{"content": "Antwort"}]) as llm, \
-             patch.object(type(web_chat.amtliche_quellen), "invoke", return_value=[source]) as lookup:
-            result = web_chat.research("wba", "forms")
+             patch.object(type(web_chat.amtliche_quellen), "invoke", return_value=[source]) as lookup, \
+             patch.dict(harness.os.environ, {"LANGSMITH_API_KEY": "test-key",
+                                             "LANGSMITH_AGENT_ID": "probe-assistant",
+                                             "LANGSMITH_AGENT_ENVIRONMENT": "production"}), \
+             patch.object(harness, "build_opener") as trace:
+            result = web_chat.research("wba", "forms", trace=True)
             self.assertEqual(result["answer"], "Antwort")
             self.assertEqual(lookup.call_count, 3)
             self.assertEqual(lookup.call_args.args[0], {"verfahren": "wba"})
             self.assertEqual(llm.call_args.args[1:], (False, False))
+            requests = [call.args[0] for call in trace.return_value.open.call_args_list]
+            starts = [json.loads(r.data) for r in requests if r.method == "POST"]
+            ends = {r.full_url.rsplit("/", 1)[-1]: json.loads(r.data)["outputs"]
+                    for r in requests if r.method == "PATCH"}
+            self.assertEqual([run["run_type"] for run in starts], ["chain"] + ["llm", "chain", "tool"] * 3 + ["llm", "chain"])
+            self.assertEqual(starts[1]["inputs"]["messages"], llm.call_args_list[0].args[0])
+            self.assertEqual(ends[starts[1]["id"]]["message"]["tool_calls"][0]["function"], tool_call["tool_calls"][0]["function"])
+            self.assertEqual(starts[3]["inputs"]["tool_call_id"], "public")
+            self.assertEqual(ends[starts[3]["id"]]["sources"], [source])
+            decisions = [ends[run["id"]]["route"] for run in starts if run["name"] == "entscheider_recherche"]
+            self.assertEqual(decisions, ["amtliche_suche"] * 3 + ["antwort"])
+            self.assertEqual(ends[starts[-2]["id"]]["message"]["content"], "Antwort")
         with patch.object(web_chat, "completion", return_value={"content": "Ungeprüft"}):
             with self.assertRaisesRegex(ValueError, "amtlicher Quellen"):
                 web_chat.research("ha", "services")

@@ -87,9 +87,12 @@ class LocalFlow(unittest.TestCase):
             self.assertTrue(event["dotted_order"].startswith(root["dotted_order"] + "."))
             self.assertEqual(len(lookups), 2)
             self.assertTrue(all(entry["parent_run_id"] == sources["id"] for entry in lookups))
+            self.assertEqual(lookups[0]["run_type"], "tool")
+            self.assertEqual(lookups[0]["inputs"], {"verfahren": "wba", "versuch": 1})
             updates = {r.full_url.rsplit("/", 1)[-1]: json.loads(r.data)
                        for r in requests if r.method == "PATCH"}
             self.assertEqual(set(updates), {e["id"] for e in entries})
+            self.assertEqual(updates[lookups[-1]["id"]]["outputs"]["formulare"]["WBA"], list(forms["WBA"]))
             for entry in entries:
                 self.assertEqual(updates[entry["id"]].get("parent_run_id"), entry.get("parent_run_id"))
             self.assertEqual(requests[-1].full_url, request.full_url + "/" + root["id"])
@@ -204,12 +207,11 @@ class LocalFlow(unittest.TestCase):
                     self.assertFalse(list(Path(home).iterdir()))
 
     def test_draft_stops_after_three_unstable_reads(self):
-        from contextlib import nullcontext
         forms = {"WBA": ("url", "Weiterbewilligungsantrag", "")}
         with patch.object(type(harness.TOOLS["wba"]), "invoke", return_value=forms), \
              patch.object(harness, "download_pdf", side_effect=[b"one", b"two", b"three"]) as download:
             with self.assertRaisesRegex(ValueError, "Nach drei Suchrunden"):
-                harness.draft_research("wba", lambda name: nullcontext())
+                harness.draft_research("wba", harness.no_span)
             self.assertEqual(download.call_count, 3)
 
     def test_wba_can_be_filled_without_signing_or_overwriting_the_original(self):

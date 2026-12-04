@@ -19,6 +19,11 @@ STATUSES = ("Prüfen", "Fehlt / nachreichen", "Für Einreichung vorgesehen", "Be
             "Nicht zutreffend")
 MAX_PDFS = 24 * 1024 * 1024
 SESSION_SECONDS = 30 * 60
+DEMO_FIELDS = {"txtfPersonVorname": "Alex", "txtfPersonNachname": "Testperson",
+               "txtfPersonStr": "Musterweg", "txtfPersonHausNr": "1",
+               "txtfPersonPlz": "20095", "txtfPersonOrt": "Hamburg"}
+LANGUAGES = {"de": "Deutsch", "en": "English", "fr": "français", "es": "español",
+             "tr": "Türkçe", "ar": "العربية", "uk": "українська"}
 
 
 @dataclass(frozen=True)
@@ -28,15 +33,18 @@ class Case:
     expires: float
     forms: dict
     originals: dict
+    demo: bool = False
     selected: tuple = ()
     fields: dict = field(default_factory=dict)
     draft: dict = field(default_factory=dict)
     summary: str = ""
+    report: dict = field(default_factory=dict)
     phase: str = "select"
 
 
 class Turn(TypedDict, total=False):
     action: str
+    route: str
     result: dict
     case: Case | None
 
@@ -67,18 +75,22 @@ def current_originals(forms):
 
 
 def start(case, props, step):
-    expect(props, ("action", "kind", "trace"))
+    if "demo" in props:
+        expect(props, ("action", "kind", "trace", "demo"))
+    else:
+        expect(props, ("action", "kind", "trace"))
     kind = props["kind"]
-    if case is not None or not isinstance(kind, str) or kind not in TOOLS or type(props["trace"]) is not bool:
+    if (case is not None or not isinstance(kind, str) or kind not in TOOLS
+            or type(props["trace"]) is not bool or type(props.get("demo", False)) is not bool):
         raise ValueError("Bitte einen neuen Dialog mit gültigem Verfahren starten.")
     with step("draft_recherche_agent"):
         forms, digest = draft_research(kind, step)
-        with step("amtliche_pdf_downloads"):
+        with step("amtliche_pdf_downloads", run_type="tool"):
             originals = current_originals(forms)
     if hashlib.sha256(originals[kind.upper()]).hexdigest() != digest:
         raise ValueError("Formularstand änderte sich. Dialog neu starten.")
-    case = Case(kind, props["trace"], time.monotonic() + SESSION_SECONDS, forms, originals)
-    return case, {"phase": case.phase, "forms": links(case), "main": kind.upper(),
+    case = Case(kind, props["trace"], time.monotonic() + SESSION_SECONDS, forms, originals, props.get("demo", False))
+    return case, {"phase": case.phase, "forms": links(case), "main": kind.upper(), "demo": case.demo,
                   "answer": "Die amtlichen Formulare sind geladen. Wähle die nötigen Anlagen. "
                             "Wenn du fortfährst, bleiben alle Formularwerte nur auf diesem Rechner."}
 
@@ -97,7 +109,10 @@ def select(case, props, step):
         with step("pdf_lesen_tool"):
             fields[key] = pdf_lesen.invoke({"data": case.originals[key]})
     case = replace(case, selected=selected, fields=fields, phase="edit")
+    main = case.kind.upper()
+    prefilled = {key: value for key, value in DEMO_FIELDS.items() if key in fields[main]["fields"]} if case.demo else {}
     return case, {"phase": case.phase, "fields": {key: fields[key]["fields"] for key in selected},
+                  "prefilled": {main: prefilled} if prefilled else {},
                   "documents": DOCUMENTS, "statuses": STATUSES,
                   "answer": "Trage bekannte Textwerte ein und markiere den Stand deiner Nachweise. "
                             "Lasse unbekannte Angaben leer. Die Dateien selbst werden nicht hochgeladen."}
@@ -127,7 +142,8 @@ def preview(case, props, step):
         else:
             draft[key] = case.originals[key]
         with step("format_agent"):
-            updated = pdf_lesen.invoke({"data": draft[key]})
+            with step("pdf_lesen_tool"):
+                updated = pdf_lesen.invoke({"data": draft[key]})
             if updated["page_sizes"] != info["page_sizes"]:
                 raise ValueError("PDF-Format stimmt nicht mit dem amtlichen Original überein.")
     if not filled:
@@ -141,14 +157,17 @@ def preview(case, props, step):
         open_documents = [name for name, status in docs.items() if status in STATUSES[:3]]
         todo.extend(f"{name}: {docs[name]}" for name in open_documents)
         summary = "\n".join([
+            ("TEST / NICHT EINREICHEN\n" if case.demo else "") +
             f"Antragsentwurf vom {date.today()} – nicht unterschrieben oder eingereicht",
             f"{len(draft)} PDF-Datei(en), {filled} Textfeld(er) eingetragen. Keine Vollständigkeitsprüfung.",
             "", "Nachweisstatus (eigene Angaben):",
             *[f"- {name}: {status}" for name, status in docs.items()],
             "", "Offen / zu erledigen:", *[f"- {item}" for item in todo],
         ])
-    case = replace(case, draft=draft, summary=summary, phase="review")
-    return case, {"phase": case.phase, "summary": summary, "pdfs": payload_pdfs(draft),
+    report = {"documents": docs, "pdf_count": len(draft), "field_count": filled,
+              "date": date.today().isoformat(), "demo": case.demo}
+    case = replace(case, draft=draft, summary=summary, report=report, phase="review")
+    return case, {"phase": case.phase, "summary": summary, "report": report, "pdfs": payload_pdfs(draft),
                   "answer": "Öffne die PDF-Vorschauen und prüfe sie selbst. Ohne deine Freigabe gibt es kein Abschlusspaket."}
 
 
@@ -156,14 +175,15 @@ def finish(case, props, step):
     expect(props, ("action", "confirm"))
     if case.phase != "review" or props["confirm"] is not True:
         raise ValueError("PDF-Vorschau und Nachweisstatus müssen bestätigt werden.")
-    with step("ba_formularstand_pruefen_tool"):
+    with step("ba_formularstand_pruefen_tool", inputs={"verfahren": case.kind}) as outputs:
         current = TOOLS[case.kind].invoke({})
+        outputs["formulare"] = current
         if current != case.forms:
             raise ValueError("BA-Katalog geändert. Nicht freigegeben; bitte neu starten.")
         originals = current_originals(current)
         if any(originals[key] != case.originals[key] for key in case.selected):
             raise ValueError("Amtliches PDF geändert. Nicht freigegeben; bitte neu starten.")
-    return None, {"phase": "done", "summary": case.summary, "export": True,
+    return None, {"phase": "done", "summary": case.summary, "report": case.report, "export": True,
                   "answer": "Lokaler Arbeitsentwurf freigegeben. Die Zusammenfassung und To-do-Liste stehen "
                             "zum Download bereit. Es wurde nichts eingereicht."}
 
@@ -172,7 +192,7 @@ def revise(case, props, _step):
     expect(props, ("action",))
     if case.phase != "review":
         raise ValueError("Es gibt keine Vorschau zur Korrektur.")
-    return replace(case, draft={}, summary="", phase="edit"), {
+    return replace(case, draft={}, summary="", report={}, phase="edit"), {
         "phase": "edit", "answer": "Du kannst die Eingaben korrigieren und eine neue Vorschau erstellen.",
     }
 
@@ -186,18 +206,31 @@ def explain_field(state: Turn, runtime: Runtime[dict]):
     case = state["case"]
     context = runtime.context
     props = context["props"]
-    expect(props, ("action", "form", "field"))
+    language = props.get("language", "de")
+    expect(props, ("action", "form", "field", "language") if "language" in props else ("action", "form", "field"))
     form, key = props["form"], props["field"]
     if (case.phase != "edit" or not isinstance(form, str) or form not in case.selected
-            or not isinstance(key, str) or key not in case.fields[form]["fields"]):
+            or not isinstance(key, str) or key not in case.fields[form]["fields"]
+            or not isinstance(language, str) or language not in LANGUAGES):
         raise ValueError("Für dieses Feld gibt es keine öffentliche Ausfüllhilfe.")
     with context["step"]("openrouter_feldhilfe"):
-        answer = context["explain"](case.forms[form][1], case.fields[form]["fields"][key])
+        answer = context["explain"](case.forms[form][1], case.fields[form]["fields"][key], language,
+                                    span=context["span"])
     return {"case": case, "result": {"phase": case.phase, "answer": answer}}
 
 
+def research_forms(state: Turn, runtime: Runtime[dict]):
+    case = state["case"]
+    context = runtime.context
+    props = context["props"]
+    expect(props, ("action", "topic", "language"))
+    with context["step"]("recherche_agent"):
+        result = context["research"](case.kind, props["topic"], props["language"], context["span"])
+    return {"case": case, "result": result}
+
+
 ACTIONS = {
-    "start": ("mainbot_formular", start), "select": ("human_dateneingabe", select),
+    "start": ("formularstart", start), "select": ("human_dateneingabe", select),
     "preview": ("ausfuell_agent", preview), "finish": ("human_schlussfreigabe", finish),
     "revise": ("human_korrektur", revise), "cancel": ("human_abbruch", cancel),
 }
@@ -218,8 +251,33 @@ for action, (node, fn) in ACTIONS.items():
     builder.add_edge(node, END)
 builder.add_node("feldhilfe", explain_field)
 builder.add_edge("feldhilfe", END)
-ROUTES = {**{action: node for action, (node, _) in ACTIONS.items()}, "help": "feldhilfe"}
-builder.add_conditional_edges(START, lambda state: state["action"], ROUTES)
+builder.add_node("recherche_agent", research_forms)
+builder.add_edge("recherche_agent", END)
+ROUTES = {**{action: node for action, (node, _) in ACTIONS.items()},
+          "help": "feldhilfe", "research": "recherche_agent"}
+
+
+def main_bot(_state: Turn, runtime: Runtime[dict]):
+    action = runtime.context["props"]["action"]
+    with runtime.context["step"]("main_bot"):
+        return {"action": action}
+
+
+def decide(state: Turn, runtime: Runtime[dict]):
+    action = state["action"]
+    with runtime.context["step"]("entscheider", inputs={"action": action}) as outputs:
+        if state["case"] is None and action not in ("start", "cancel"):
+            raise ValueError("Dieser Dialog ist abgelaufen. Einen neuen Dialog starten.")
+        route = ROUTES[action]
+        outputs["route"] = route
+        return {"route": route}
+
+
+builder.add_node("main_bot", main_bot)
+builder.add_node("entscheider", decide)
+builder.add_edge(START, "main_bot")
+builder.add_edge("main_bot", "entscheider")
+builder.add_conditional_edges("entscheider", lambda state: state["route"], list(ROUTES.values()))
 graph = builder.compile()
 
 
@@ -229,7 +287,7 @@ def expire_cases(cases):
             del cases[key]
 
 
-def form_turn(cases, thread_id, props, notify, explain):
+def form_turn(cases, thread_id, props, notify, explain, *, research):
     if not isinstance(props, dict) or not isinstance(props.get("action"), str) or props["action"] not in ROUTES:
         raise ValueError("Unbekannter Formularschritt.")
     expire_cases(cases)
@@ -237,21 +295,21 @@ def form_turn(cases, thread_id, props, notify, explain):
     case = cases.get(thread_id)
     if action == "start" and case is None and len(cases) >= 4:
         raise ValueError("Zu viele offene Dialoge. Einen Dialog beenden oder nach Ablauf erneut versuchen.")
-    if case is None and action not in ("start", "cancel"):
-        raise ValueError("Dieser Dialog ist abgelaufen. Einen neuen Dialog starten.")
-    tracing = case.tracing if case else props.get("trace") is True
-    with tracing_context(enabled=False), trace_session(tracing, "ag-ui", "formular-chat") as (span, trace_id):
+    tracing = case.tracing if case else action == "start" and props.get("trace") is True
+    with tracing_context(enabled=False), trace_session(
+            tracing, "ag-ui", "formular-chat", inputs={"action": action}, session_id=thread_id) as (span, _):
         @contextmanager
-        def step(name):
+        def step(name, **kwargs):
             notify(name, True)
-            with span(name):
-                yield
+            with span(name, **kwargs) as outputs:
+                yield outputs
             notify(name, False)
 
-        updated = graph.invoke({"action": action, "case": case},
-                               context={"props": props, "step": step, "explain": explain})
+        updated = graph.invoke({"case": case},
+                               context={"props": props, "step": step, "span": span, "explain": explain,
+                                        "research": research})
     if updated["case"] is None:
         cases.pop(thread_id, None)
     else:
         cases[thread_id] = replace(updated["case"], expires=time.monotonic() + SESSION_SECONDS)
-    return {**updated["result"], "trace_id": trace_id}
+    return {**updated["result"], "session_id": thread_id}

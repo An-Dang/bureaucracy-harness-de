@@ -13,7 +13,7 @@ Im Projektstamm den **LangSmith-Key** in der ignorierten `.env` bei
 uv run --env-file .env harness.py wba --testlauf --trace
 ```
 
-1. Tracing mit `ja` bestätigen. Der Lauf zeigt Agent, Umgebung und Filter-Tag an.
+1. Tracing mit `ja` bestätigen. Der Lauf zeigt Agent, Umgebung und Trace-ID an.
 2. Nur erfundene Angaben verwenden, etwa Kürzel `Muster` und fehlender Nachweis
    `Beispielbeleg.pdf`. Für einen kurzen technischen Test alle optionalen Anlagen
    ablehnen. Jeder Lauf erhält einen neuen Fallordner hier unter `Anträge/`.
@@ -25,9 +25,10 @@ uv run --env-file .env harness.py wba --testlauf --trace
    sowie Schlussfreigabe und optionaler E-Mail-Entwurf.
 4. [LangSmith EU](https://eu.smith.langchain.com) im Workspace des Keys öffnen:
    Beim Agenten **bureaucracy-assistant** die Umgebung **Production** und die
-   Traces öffnen. Nach `testlauf` oder dem ausgegebenen Lauf-Tag filtern. Jeder
-   abgeschlossene Graphknoten hat einen Eintrag; Inhalte, Prompts und Dateien
-   werden nicht mitgeschickt.
+   Traces öffnen. Nach `testlauf` oder der ausgegebenen Trace-ID filtern.
+   Amtliche Quellen und öffentliche Modellprompts und -antworten erscheinen
+   bei den jeweiligen Schritten. Lokale Angaben, Nachweise und PDFs bleiben
+   auch im Testlauf auf dem Gerät.
 
 Für den Hauptantrag `ha` statt `wba` verwenden. Optional `--claude abo`
 ergänzen; für das Tracing allein ist kein Modellzugang nötig. Ohne `--trace`
