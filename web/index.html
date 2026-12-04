@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="chat-token" content="__CSRF__">
+  <title>Antragslotse · Hamburg</title>
+  <link rel="stylesheet" href="/chat.css">
+  <script defer src="/forms.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p id="subtitle" class="eyebrow">Hamburg · Dein lokaler Antragschat</p>
+        <h1 id="title">Antragslotse</h1>
+      </div>
+      <details class="settings">
+        <summary id="settings-label">Einstellungen</summary>
+        <label><span id="language-label">Antwortsprache</span>
+          <select id="language">
+            <option value="de">Deutsch</option><option value="en">English</option>
+            <option value="fr">Français</option><option value="es">Español</option>
+            <option value="tr">Türkçe</option><option value="ar">العربية</option>
+            <option value="uk">Українська</option>
+          </select>
+        </label>
+        <label class="toggle"><input id="trace" type="checkbox"> <span id="trace-label">Öffentliche Ein-/Ausgaben und Toolaufrufe an LangSmith senden</span></label>
+        <p id="trace-session" dir="ltr"></p>
+        <p id="language-note"></p>
+      </details>
+    </header>
+    <p id="privacy" class="privacy">Deine Antworten und PDFs bleiben hier. Es wird nichts abgeschickt.</p>
+    <section class="conversation" aria-label="Chat">
+      <div id="chat" role="log" aria-live="polite"></div>
+      <div id="choices" class="choices"></div>
+      <p id="status" role="status"></p>
+      <form id="composer" autocomplete="off">
+        <input id="reply" type="text" maxlength="160" placeholder="Deine Antwort…" aria-label="Deine Antwort" disabled>
+        <button id="send" type="submit" disabled>Senden</button>
+      </form>
+      <button id="stop" type="button" class="quiet" hidden>Chat beenden</button>
+    </section>
+  </main>
+</body>
+</html>
