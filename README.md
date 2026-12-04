@@ -81,13 +81,17 @@ uv run --env-file .env harness.py wba --testlauf --openrouter --trace
 
 `--openrouter` und `--claude` sind Alternativen. Ohne Modelloption läuft die
 CLI ohne Modell. `--trace` nutzt die vorhandene LangSmith-Konfiguration
-unabhängig vom Modell und fragt vor dem Senden technischer Traces nach.
+unabhängig vom Modell und fragt vor dem Senden nach.
 
-**Formulare im Chat ausfüllen:** Verfahren auswählen und im AG-UI-Dialog die
-gewünschten Anlagen und die lokale Eingabe bestätigen. Amtliche PDF-Textfelder
-und Nachweisstatus werden lokal verarbeitet. Optional erklärt OpenRouter ein
-gewähltes Feld anhand seiner amtlichen Bezeichnung, ohne den eingetragenen
-Wert. Persönliche Angaben und PDFs gehen nicht an OpenRouter oder LangSmith.
+**Formulare im Chat ausfüllen:** Tippe zum Beispiel „Ich möchte verlängern“
+oder wähle eine Chat-Antwort. Der AG-UI-Dialog erklärt die öffentlichen
+Formularoptionen, fragt nacheinander nach Angaben und erfasst Nachweisstatus.
+Testmodus füllt bekannte Basisfelder mit erfundenen Daten vor und markiert
+die Downloads. In **Einstellungen** lässt sich die Antwortsprache ändern.
+Deutsch und Englisch funktionieren lokal; weitere angebotene Sprachen
+übersetzen ausschließlich öffentliche UI-Texte mit OpenRouter.
+Optionale Feldhilfe erhält nur die amtliche Feldbezeichnung. Persönliche
+Angaben und PDFs gehen nicht an OpenRouter oder LangSmith.
 Der lokale Formularserver verwirft inaktive Dialoge nach 30 Minuten; es gibt
 keine automatische Wiederherstellung. Unbekannte Werte leer lassen.
 
@@ -98,9 +102,16 @@ unterstützte Felder, Unterschriften und Einreichung bleiben manuell; die
 exportierten Arbeitsentwürfe sind keine freigegebenen Behördenanträge.
 Nachweise werden nur als Status erfasst, nie hochgeladen oder versendet.
 
-LangSmith ist im Browser über das Kontrollkästchen aktivierbar. Pro Dialogschritt
-erscheint eine Trace-ID mit technischen Knoten-/Toolnamen und Zeiten; für die
-Terminal-CLI gilt weiterhin `--trace`.
+LangSmith ist im Browser vor dem Start unter **Einstellungen** aktivierbar.
+Die dort angezeigte Session-ID gilt für den ganzen Chat. Recherche,
+Feldhilfe, Online-Übersetzung und Formularschritte erscheinen unter derselben
+LangSmith-Session; die einzelnen Turns bleiben darin als Traces sichtbar.
+Ein neuer Chat bekommt eine neue ID. Für die Terminal-CLI gilt weiterhin `--trace`.
+
+Im Chat-Graph nimmt `main_bot` den ausgewählten Schritt entgegen.
+`entscheider` leitet ihn an die amtliche Recherche, Feldhilfe oder den lokalen
+Formularschritt weiter. In der Recherche entscheidet ein eigener Knoten,
+ob das amtliche Tool erneut aufgerufen oder die Antwort zurückgegeben wird.
 
 `uv run harness.py ha` startet den Hauptantrag, `uv run harness.py wba` die
 Weiterbewilligung. Benötigt Python ab 3.11, uv, Internet für die öffentlichen
@@ -177,15 +188,22 @@ Bei `401`/`403` Key und Schreibrechte im Workspace dieser Region prüfen;
 für einen organisationsweiten Schlüssel zusätzlich `LANGSMITH_WORKSPACE_ID`
 in der `.env` setzen. Der Harness wechselt nicht auf einen anderen Endpoint.
 Alternativ den Schlüssel als Umgebungsvariable setzen. Erst nach Zustimmung
-werden technische Knotennamen, Zeiten und zufällige Laufkennungen übertragen.
+werden technische Schritte und öffentliche Ein-/Ausgaben übertragen: Modellprompts
+und Antworten für Recherche, Feldhilfe und Übersetzung sowie Aufruf und Ergebnis
+der amtlichen Recherchetools. Private Schritte wie PDF-Ausfüllen und menschliche
+Prüfpunkte erscheinen nur als technische Ereignisse. Freitext, Formularwerte
+(auch im Testmodus), Nachweisstatus, Dateipfade und PDFs bleiben lokal.
 Kein Schlüssel für den normalen Betrieb erforderlich.
 
-Der Root-Trace beginnt direkt nach Zustimmung. Unter **Production → Traces**
-nach der ausgegebenen Trace-ID suchen. Recherche-Agent, Tools, PDF-Agenten,
-Reminder und menschliche Prüfpunkte erscheinen als verschachtelte Schritte,
-ohne Eingabewerte, Inhalte oder Dateipfade. Die LangSmith-Skills für
-Claude Code liegen projektlokal unter `.claude/skills/` (letzter vollständiger
-Stand des [Upstreams](https://github.com/langchain-ai/langsmith-skills/tree/cfb02724463d2280a19b11e6e81328998ce5de6b)).
+Der Root-Trace beginnt nach Zustimmung beim ersten Server-Schritt.
+Unter **Production → Traces** im Browserfall nach der Session-ID suchen,
+bei einem CLI-Lauf nach der ausgegebenen Trace-ID. Recherche-Agent, Tools, PDF-Agenten,
+Reminder und menschliche Prüfpunkte erscheinen als verschachtelte Schritte.
+Die LangSmith-Skills für Claude Code liegen projektlokal unter `.claude/skills/`.
+Sie sind keine Chat-UI-Tools und werden nicht vom Harness benötigt.
+Für Skill-Aufgaben, die das `langsmith`-CLI verwenden (z. B. Traces abfragen),
+muss es separat installiert und konfiguriert werden. Die Skills entsprechen dem letzten vollständigen
+Stand des [Upstreams](https://github.com/langchain-ai/langsmith-skills/tree/cfb02724463d2280a19b11e6e81328998ce5de6b).
 
 **Claude als Modell:** Die optionale Ausfüllhilfe benötigt eine aktuelle
 [Claude-Code-CLI](https://code.claude.com/docs/de/autication) mit `--safe-mode`.
