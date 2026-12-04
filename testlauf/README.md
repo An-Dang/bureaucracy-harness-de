@@ -1,0 +1,28 @@
+# Probelauf mit LangSmith
+
+Im Projektstamm den **LangSmith-Key** in der ignorierten `.env` bei
+`LANGSMITH_API_KEY=` eintragen. Im selben Verzeichnis starten:
+
+```bash
+uv run --env-file .env harness.py wba --testlauf --trace
+```
+
+1. Tracing mit `ja` bestätigen. Der Lauf zeigt Agent, Umgebung und Filter-Tag an.
+2. Nur erfundene Angaben verwenden, etwa Kürzel `Muster` und fehlender Nachweis
+   `Beispielbeleg.pdf`. Für einen kurzen technischen Test alle optionalen Anlagen
+   ablehnen. Jeder Lauf erhält einen neuen Fallordner hier unter `Anträge/`.
+3. **Nur Tracing ausprobieren:** Bei „Jetzt prüfen?“ `nein` eingeben. Der
+   `edit`-Knoten erscheint in LangSmith, der Antrag bleibt ohne Freigabe.
+   **Ganzer Ablauf:** Die angezeigte Arbeitskopie im PDF-Reader mit Testdaten
+   bearbeiten, speichern, prüfen und freigeben. Dann erscheinen auch `review`
+   und `draft`.
+4. [LangSmith EU](https://eu.smith.langchain.com) im Workspace des Keys öffnen:
+   Beim Agenten **bureaucracy-assistant** die Umgebung **Production** und die
+   Traces öffnen. Nach `testlauf` oder dem ausgegebenen Lauf-Tag filtern. Jeder
+   abgeschlossene Graphknoten hat einen Eintrag; Inhalte, Prompts und Dateien
+   werden nicht mitgeschickt.
+
+Für den Hauptantrag `ha` statt `wba` verwenden. Optional `--claude abo`
+ergänzen; für das Tracing allein ist kein Modellzugang nötig. Ohne `--trace`
+läuft derselbe Test ohne LangSmith. Die amtlichen Quellen werden live abgerufen;
+es wird nichts bei einer Behörde eingereicht.

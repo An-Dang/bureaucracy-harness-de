@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="chat-token" content="__CSRF__">
+  <title>Antragslotse · Hamburg</title>
+  <link rel="stylesheet" href="/chat.css">
+  <script defer src="/chat.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">HAMBURG / SGB II</p>
+      <h1>Antragslotse</h1>
+      <p>Amtliche Formulare finden und den Antrag lokal vorbereiten.</p>
+    </header>
+    <section aria-labelledby="chat-title">
+      <h2 id="chat-title">Chat mit dem Assistenten</h2>
+      <p id="privacy">Wähle eine öffentliche Frage. Sie und die amtlichen Quellen gehen an OpenRouter.
+        Persönliche Angaben, Dateien und Freigaben bleiben außerhalb des Chats.</p>
+      <div id="chat" role="log" aria-label="Chatverlauf"></div>
+      <p id="status" role="status"></p>
+      <form id="ask" aria-describedby="privacy">
+        <label>Verfahren
+          <select id="kind">
+            <option value="ha">Hauptantrag</option>
+            <option value="wba">Weiterbewilligungsantrag</option>
+          </select>
+        </label>
+        <label>Öffentliche Frage
+          <select id="topic">
+            <option value="forms">Welche Formulare und Anlagen sind aktuell im BA-Katalog gelistet?</option>
+            <option value="documents">Welche öffentlichen Hinweise gibt es zu Nachweisen und Anlagen?</option>
+            <option value="services">Welche amtlichen digitalen Angebote gibt es für dieses Verfahren?</option>
+          </select>
+        </label>
+        <button id="submit" type="submit">Mit OpenRouter recherchieren</button>
+      </form>
+    </section>
+    <section aria-labelledby="review-title">
+      <h2 id="review-title">Deine Prüfpunkte</h2>
+      <p>Prüfe zuerst die amtlichen Treffer. Danach kannst du den privaten Antragsdialog im
+        Terminal öffnen. Am Ende prüfst du dort die gespeicherten PDFs und gibst sie selbst frei.</p>
+      <label class="gate"><input id="review" type="checkbox" disabled> Ich habe die Quellen für dieses Verfahren geprüft.</label>
+      <button id="continue" type="button" disabled>Lokal mit persönlichen Angaben fortfahren</button>
+      <div id="handoff" hidden>
+        <p>Im Projektordner im Terminal ausführen:</p>
+        <pre><code id="command"></code></pre>
+        <p>Das Harness hält vor den persönlichen Angaben und nach der Bearbeitung zur Prüfung an.
+          Es wird nichts automatisch eingereicht.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
